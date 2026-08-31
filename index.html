@@ -54,6 +54,8 @@
     --accent-weak: #e8f3ff;
     --up: #f04452;
     --down: #3182f6;
+    --up-weak: #fdeef0;
+    --down-weak: #e8f3ff;
     /* 그림자 / 오버레이 */
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
     --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.15);
@@ -103,6 +105,8 @@
     --accent-weak: #172a44;
     --up: #f66570;
     --down: #4593fc;
+    --up-weak: #3b2126;
+    --down-weak: #172a44;
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
     --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.6);
     --overlay: rgba(0, 0, 0, 0.6);
@@ -451,6 +455,38 @@
     white-space: pre-wrap;
   }
   .outlook-text.placeholder { color: var(--text-5); }
+  /* 금리 방향: FOMC 가 그 달에 올렸는지 내렸는지 동결했는지를 한 칸에 하나씩 */
+  .fed-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .fed-cell {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .fed-month { font-size: 12px; font-weight: 600; color: var(--text-3); }
+  .fed-dir { font-size: 14px; font-weight: 700; color: var(--text-2); }
+  .fed-dir b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .fed-lvl { font-size: 11.5px; color: var(--text-4); font-variant-numeric: tabular-nums; }
+  .fed-cell.up { background: var(--up-weak); border-color: transparent; }
+  .fed-cell.up .fed-dir { color: var(--up); }
+  .fed-cell.down { background: var(--down-weak); border-color: transparent; }
+  .fed-cell.down .fed-dir { color: var(--down); }
+  /* 회의가 열린 달의 동결과, 회의 자체가 없던 달은 다른 사건이다 */
+  .fed-cell.none { border-style: dashed; }
+  .fed-cell.none .fed-dir, .fed-cell.future .fed-dir { color: var(--text-5); font-weight: 600; }
+  .fed-cell.future { background: var(--bg-subtle); }
+  /* 사이드바(좁은 폭) 기준인 .mu-head 를 넓은 패널에서 그대로 쓰면
+     ‹ › 가 카드 양 끝까지 벌어진다. 여기서는 제목 옆에 붙여 둔다. */
+  .mu-head.fed-card-head { margin-top: 4px; justify-content: flex-start; }
+  .fed-card-head .mu-titles { flex: 0 1 auto; }
+  .fed-card-head .mu-title { flex: 0 0 auto; }
   .lock-btn {
     width: 40px;
     height: 40px;
@@ -1285,6 +1321,9 @@
     }
     /* 2026 전망 표: 모바일은 2칸씩 */
     .outlook-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .fed-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .fed-cell { padding: 9px 9px 10px; }
+    .fed-dir { font-size: 13px; }
     .outlook-cell { min-height: auto; }
     .sidebar {
       width: 100%;
@@ -2028,6 +2067,12 @@
   <div class="mytrades-layout">
     <div class="mytrades-col philosophy">
       <div class="cat-group">
+        <h2>금리 방향</h2>
+        <ul class="scenario-cats">
+          <li class="scenario-cat" data-scenario="fedrate" data-title="연준 금리 방향">연준 기준금리</li>
+        </ul>
+      </div>
+      <div class="cat-group">
         <h2>미국 지수 동향</h2>
         <ul class="scenario-cats">
           <li class="scenario-cat" data-scenario="usindex" data-title="미국 지수 동향">미국 지수</li>
@@ -2063,6 +2108,38 @@
             <div class="outlook-cell future"><div class="outlook-month">11월</div><div class="outlook-text">· 트럼프 중간선거 — 중간선거일까지 약 2~3개월 내 주식 반등시킬 것</div></div>
             <div class="outlook-cell future"><div class="outlook-month">12월</div><div class="outlook-text">· 단기 폭락 가능성 존재
 · 내년 1월을 특히 주의할 것</div></div>
+          </div>
+        </div>
+        <div class="scenario-panel" data-scenario="fedrate" hidden>
+          <div class="idx-card">
+            <div class="idx-head">
+              <div class="idx-legend">
+                <span><span class="dot" style="background:var(--up)"></span>인상</span>
+                <span><span class="dot" style="background:var(--down)"></span>인하</span>
+                <span><span class="dot" style="background:var(--text-5)"></span>동결</span>
+              </div>
+              <span class="idx-sub" id="fedNow"></span>
+            </div>
+            <p class="idx-note">FOMC 는 1년에 여덟 번만 열린다 — 회의가 없던 달은 동결이 아니라 결정 자체가 없던 달이다.</p>
+            <div class="mu-head fed-card-head">
+              <button type="button" class="mu-nav" id="fedPrev" aria-label="이전 연도">‹</button>
+              <div class="mu-titles">
+                <p class="mu-title" id="fedTitle">2026년 금리 방향</p>
+                <span class="mu-sub">FOMC 목표금리</span>
+              </div>
+              <button type="button" class="mu-nav" id="fedNext" aria-label="다음 연도">›</button>
+            </div>
+            <div class="fed-grid" id="fedGrid"></div>
+          </div>
+          <div class="idx-card">
+            <div class="idx-head">
+              <div class="idx-legend">
+                <span><span class="dot" style="background:var(--s-us10y)"></span>목표금리 상단</span>
+              </div>
+              <span class="idx-sub">2024 ~ 현재 · 단위 %</span>
+            </div>
+            <p class="idx-note">계단이 꺾인 달이 실제로 금리가 움직인 달 — 평평한 구간이 길수록 오래 묶어둔 것이다.</p>
+            <div class="idx-chart-c idx-chart-mid"><canvas id="chartFed" role="img" aria-label="연준 목표금리 상단 추이"></canvas></div>
           </div>
         </div>
         <div class="scenario-panel" data-scenario="usindex" hidden>
@@ -3875,7 +3952,8 @@ let currentScenario = () => null;
     allCats.forEach(c => c.classList.toggle('active', c === cat));
     panels.querySelectorAll('.scenario-panel').forEach(p => { p.hidden = p.dataset.scenario !== key; });
     if (titleEl) titleEl.textContent = cat.dataset.title || cat.textContent;
-    if (key === 'usindex') ensureIndexCharts();
+    if (key === 'fedrate') requestAnimationFrame(buildFedChart);
+    else if (key === 'usindex') ensureIndexCharts();
     else if (key === 'ratesfx') requestAnimationFrame(() => { buildGapChart(); buildRateChart(); buildDollarChart(); });
   };
   currentScenario = () => {
@@ -4111,6 +4189,82 @@ function buildGapChart() {
   });
 }
 
+/* 연준 금리 방향 — 그 달에 FOMC 가 올렸는지/내렸는지/동결했는지.
+   목표금리 상단(FRED DFEDTARU)의 전월 말 대비 변화로 방향을 잡고,
+   회의가 없던 달은 '동결'이 아니라 '회의 없음'으로 구분한다
+   (FOMC 는 연 8회만 열린다 — 회의 월은 연준 캘린더에서 확인). */
+const fedRate = {
+  '2025': [{m:1,dir:'hold',bp:0,hi:4.50,lo:4.25,meet:true},{m:2,dir:'none',bp:0,hi:4.50,lo:4.25,meet:false},{m:3,dir:'hold',bp:0,hi:4.50,lo:4.25,meet:true},{m:4,dir:'none',bp:0,hi:4.50,lo:4.25,meet:false},{m:5,dir:'hold',bp:0,hi:4.50,lo:4.25,meet:true},{m:6,dir:'hold',bp:0,hi:4.50,lo:4.25,meet:true},{m:7,dir:'hold',bp:0,hi:4.50,lo:4.25,meet:true},{m:8,dir:'none',bp:0,hi:4.50,lo:4.25,meet:false},{m:9,dir:'down',bp:-25,hi:4.25,lo:4.00,meet:true},{m:10,dir:'down',bp:-25,hi:4.00,lo:3.75,meet:true},{m:11,dir:'none',bp:0,hi:4.00,lo:3.75,meet:false},{m:12,dir:'down',bp:-25,hi:3.75,lo:3.50,meet:true}],
+  '2026': [{m:1,dir:'hold',bp:0,hi:3.75,lo:3.50,meet:true},{m:2,dir:'none',bp:0,hi:3.75,lo:3.50,meet:false},{m:3,dir:'hold',bp:0,hi:3.75,lo:3.50,meet:true},{m:4,dir:'hold',bp:0,hi:3.75,lo:3.50,meet:true},{m:5,dir:'none',bp:0,hi:3.75,lo:3.50,meet:false},{m:6,dir:'hold',bp:0,hi:3.75,lo:3.50,meet:true},{m:7,dir:'hold',bp:0,hi:3.75,lo:3.50,meet:true},{m:8,dir:'none',bp:0,hi:3.75,lo:3.50,meet:false},{m:9,dir:'future',bp:0,hi:null,lo:null,meet:true},{m:10,dir:'future',bp:0,hi:null,lo:null,meet:true},{m:11,dir:'future',bp:0,hi:null,lo:null,meet:false},{m:12,dir:'future',bp:0,hi:null,lo:null,meet:true}],
+};
+const fedStepLabels = ["24.01","24.02","24.03","24.04","24.05","24.06","24.07","24.08","24.09","24.10","24.11","24.12","25.01","25.02","25.03","25.04","25.05","25.06","25.07","25.08","25.09","25.10","25.11","25.12","26.01","26.02","26.03","26.04","26.05","26.06","26.07","26.08"];
+const fedStepUpper = [5.50,5.50,5.50,5.50,5.50,5.50,5.50,5.50,5.00,5.00,4.75,4.50,4.50,4.50,4.50,4.50,4.50,4.50,4.50,4.50,4.25,4.00,4.00,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75,3.75];
+const fedStepLower = [5.25,5.25,5.25,5.25,5.25,5.25,5.25,5.25,4.75,4.75,4.50,4.25,4.25,4.25,4.25,4.25,4.25,4.25,4.25,4.25,4.00,3.75,3.75,3.50,3.50,3.50,3.50,3.50,3.50,3.50,3.50,3.50];
+const FED_DIR = { up: '인상', down: '인하', hold: '동결', none: '회의 없음', future: '예정' };
+const fedYears = Object.keys(fedRate);
+let fedIdx = fedYears.length - 1; // 최신 연도부터
+let fedChartInstance = null;
+
+function renderFedRate() {
+  const grid = document.getElementById('fedGrid');
+  if (!grid) return;
+  const year = fedYears[fedIdx];
+  grid.innerHTML = '';
+  fedRate[year].forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'fed-cell ' + r.dir;
+    const bp = r.bp ? `<b>${r.bp > 0 ? '+' : ''}${r.bp}bp</b>` : '';
+    // 아직 안 온 달: 회의가 잡힌 달만 '예정', 나머지는 애초에 결정이 없다
+    const dir = (r.dir === 'future' && !r.meet) ? 'none' : r.dir;
+    const lvl = r.hi == null ? (r.meet ? 'FOMC 예정' : '—')
+                             : `${r.lo.toFixed(2)}~${r.hi.toFixed(2)}%`;
+    el.innerHTML = `<span class="fed-month">${r.m}월</span>`
+      + `<span class="fed-dir">${FED_DIR[dir]}${bp ? ' ' + bp : ''}</span>`
+      + `<span class="fed-lvl">${lvl}</span>`;
+    grid.appendChild(el);
+  });
+  const title = document.getElementById('fedTitle');
+  if (title) title.textContent = `${year}년 금리 방향`;
+  const prev = document.getElementById('fedPrev');
+  const next = document.getElementById('fedNext');
+  if (prev) prev.disabled = fedIdx <= 0;
+  if (next) next.disabled = fedIdx >= fedYears.length - 1;
+}
+
+// 헤더의 '현재' 표기는 연도를 넘겨도 바뀌지 않는다 — 실제 최신 결정값이다.
+function renderFedNow() {
+  const el = document.getElementById('fedNow');
+  if (!el) return;
+  const last = [].concat(...fedYears.map(y => fedRate[y])).filter(r => r.hi != null).pop();
+  if (last) el.textContent = `현재 ${last.lo.toFixed(2)}~${last.hi.toFixed(2)}%`;
+}
+
+function buildFedChart() {
+  const canvas = document.getElementById('chartFed');
+  if (!canvas || typeof Chart === 'undefined' || !fedStepLabels.length) return;
+  if (fedChartInstance) fedChartInstance.destroy();
+  const line = trendLine('목표금리 상단', fedStepUpper, cssVar('--s-us10y'));
+  line.stepped = 'after';   // 금리는 회의에서 한 번에 움직인다 — 보간하면 거짓말이 된다
+  line.tension = 0;
+  fedChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: { labels: fedStepLabels, datasets: [line] },
+    options: trendChartOptions(v => `${v.toFixed(2)}%`, {
+      y: {
+        position: 'right', grace: '10%',
+        title: { display: !isNarrow(), text: '목표금리 상단 (%)', color: cssVar('--chart-axis'), font: { size: 11 } },
+        ticks: { color: cssVar('--chart-axis'), font: { size: 10 }, callback: v => v.toFixed(2) },
+        grid: { color: cssVar('--chart-grid') }, border: { display: false }
+      }
+    })
+  });
+}
+
+document.getElementById('fedPrev').addEventListener('click', () => { if (fedIdx > 0) { fedIdx--; renderFedRate(); } });
+document.getElementById('fedNext').addEventListener('click', () => { if (fedIdx < fedYears.length - 1) { fedIdx++; renderFedRate(); } });
+renderFedRate();
+renderFedNow();
+
 // 모바일은 뷰 안이 아니라 문서가 스크롤되므로 탭마다 위치를 따로 들고 있어야
 // 이전(뷰별 scrollTop)과 같은 감각이 유지된다. PC 는 뷰가 각자 스크롤하므로 무관.
 const viewScrollTop = {};
@@ -4309,6 +4463,7 @@ function redrawChartsForTheme() {
     indexChartsBuilt = false;
     ensureIndexCharts();
   }
+  if (fedChartInstance) buildFedChart();
   if (gapChartInstance) buildGapChart();
   if (rateChartInstance) buildRateChart();
   if (dollarChartInstance) buildDollarChart();
