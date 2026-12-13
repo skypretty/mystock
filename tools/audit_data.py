@@ -15,7 +15,6 @@
 """
 import argparse
 import glob
-import html
 import json
 import os
 import re
@@ -46,35 +45,34 @@ def fetch(url, out, ua=UA, referer=None, euckr=False):
 
 
 # ---------------------------------------------------------------- 소스 수집
-def src_kospi(tmp, pages=4):
-    """네이버 일별 시세: 페이지당 6거래일."""
+def src_kospi(tmp):
+    """코스피 종가: 네이버 차트 API (~110거래일). 옛 sise_index_day 페이지는 2026-12 폐지(410)."""
+    f = fetch('https://api.stock.naver.com/chart/domestic/index/KOSPI?periodType=dayCandle&count=300',
+              os.path.join(tmp, 'kospi.json'), ua='Mozilla/5.0', referer='https://m.stock.naver.com/')
     out = {}
-    for p in range(1, pages + 1):
-        f = fetch('https://finance.naver.com/sise/sise_index_day.naver?code=KOSPI&page=%d' % p,
-                  os.path.join(tmp, 'kospi%d.html' % p), euckr=True)
-        t = open(f, encoding='utf-8').read()
-        for d, c in re.findall(r'class="date">([\d.]+)<.*?class="number_1">([\d,.]+)<', t, re.S):
-            y, m, dd = d.split('.')
-            if y == '2026':
-                out['%s.%s' % (m, dd)] = float(c.replace(',', ''))
+    for p in json.load(open(f))['priceInfos']:
+        ld = p['localDate']
+        if ld.startswith('2026'):
+            out[ld[4:6] + '.' + ld[6:]] = float(p['closePrice'])
     return out
 
 
-def src_investor(tmp, bizdates):
-    """투자자별 순매수: bizdate 당 10거래일. (개인, 외국인, 기관계, 연기금)"""
+def src_investor(tmp, pages=3):
+    """투자자별 순매수 (개인, 외국인, 기관계, 연기금) 억원 — 다음 금융, 페이지당 50거래일.
+    옛 네이버 investorDealTrendDay 페이지는 2026-12 폐지(410)됐고, 네이버 새 API 에는 연기금이 없다."""
     out = {}
-    for bd in bizdates:
-        f = fetch('https://finance.naver.com/sise/investorDealTrendDay.naver?bizdate=%s&sosok=' % bd,
-                  os.path.join(tmp, 'inv%s.html' % bd),
-                  referer='https://finance.naver.com/sise/sise_trans_style.naver', euckr=True)
-        t = open(f, encoding='utf-8').read()
-        for r in re.findall(r'<tr>(.*?)</tr>', t, re.S):
-            tds = [html.unescape(re.sub('<[^>]+>', '', x)).replace('\xa0', '').strip()
-                   for x in re.findall(r'<td[^>]*>(.*?)</td>', r, re.S)]
-            tds = [x for x in tds if x]
-            if len(tds) >= 10 and re.match(r'^26\.\d\d\.\d\d$', tds[0]):
-                n = lambda i: int(tds[i].replace(',', ''))
-                out[tds[0][3:]] = (n(1), n(2), n(3), n(9))
+    for pg in range(1, pages + 1):
+        f = fetch('https://finance.daum.net/api/investor/KOSPI/days?market=KOSPI&page=%d&perPage=50'
+                  '&details=true&pagination=true' % pg,
+                  os.path.join(tmp, 'inv%d.json' % pg), referer='https://finance.daum.net/domestic/investors')
+        for x in json.load(open(f))['data']:
+            d = x['date'][:10]
+            if d.startswith('2026'):
+                out[d[5:7] + '.' + d[8:10]] = (
+                    round(x['individualStraightPurchasePrice'] / 1e8),
+                    round(x['foreignStraightPurchasePrice'] / 1e8),
+                    round(x['institutionStraightPurchasePrice'] / 1e8),
+                    round(x['details']['PENSION_FUND'] / 1e8))
     return out
 
 
@@ -155,17 +153,16 @@ def write_array(s, name, vals):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--fix', action='store_true', help='어긋난 값을 소스 기준으로 덮어쓴다')
-    ap.add_argument('--bizdates', nargs='*', default=None,
-                    help='투자자 순매수를 긁을 기준일 (YYYYMMDD, 각각 10거래일)')
+    ap.add_argument('--pages', type=int, default=3,
+                    help='투자자 순매수를 몇 페이지(페이지당 50거래일) 대조할지')
     args = ap.parse_args()
 
     s = open(HTML, encoding='utf-8').read()
     labels = read_array(s, 'labels2026')[1]
-    bizdates = args.bizdates or ['2026' + labels[-1].replace('.', '')]
 
     tmp = tempfile.mkdtemp(prefix='mystock-audit-')
     kospi = src_kospi(tmp)
-    inv = src_investor(tmp, bizdates)
+    inv = src_investor(tmp, args.pages)
     idx = src_us_index(tmp)
     rate = src_rates(tmp)
     fx = src_fx(tmp)
